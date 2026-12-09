@@ -990,7 +990,7 @@ sub run {
         # Check the output console before reading potentially unbounded input.
         $t = PVim::Terminal->new if $windows;
         $t->{windows} = PVim::Terminal::Windows->new if $windows;
-        open $keyboard, '<', ($windows ? 'CONIN$' : '/dev/tty')
+        open $keyboard, ($windows ? '+<' : '<'), ($windows ? 'CONIN$' : '/dev/tty')
             or die "No controlling terminal for stdin import; use --batch with explicit '-' otherwise: $!\n";
     }
     my $e = PVim::Editor->new($from_stdin
