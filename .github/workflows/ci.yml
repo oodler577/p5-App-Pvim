@@ -6,7 +6,7 @@ on:
   pull_request:
   workflow_dispatch:
 concurrency:
-  group: pvim-${{ github.workflow }}-${{ github.ref }}
+  group: pvim-${{ github.workflow }}-${{ github.ref_name == 'windows-cmd' && github.sha || github.ref }}
   cancel-in-progress: true
 permissions:
   contents: read
