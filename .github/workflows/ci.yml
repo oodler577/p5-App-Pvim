@@ -71,6 +71,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           perl tools/windows_console_test.pl
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pvim-windows-portable
+          path: |
+            dist/pvim.cmd
+            dist/SHA256SUMS
+
   tidy:
     runs-on: ubuntu-latest
     steps:

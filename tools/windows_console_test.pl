@@ -21,10 +21,15 @@ my $allocate = api('AllocConsole', '');
 my $detach = api('FreeConsole', '');
 $detach->Call;
 $allocate->Call or die "AllocConsole: $^E\n";
-open my $in, '<', 'CONIN$' or die "CONIN: $!\n";
-open my $out, '>', 'CONOUT$' or die "CONOUT: $!\n";
+open my $in, '+<', 'CONIN$' or die "CONIN: $!\n";
+open my $out, '+<', 'CONOUT$' or die "CONOUT: $!\n";
 my $input = Win32API::File::GetOsFHandle($in);
 my $output = Win32API::File::GetOsFHandle($out);
+open STDIN, '<&', $in or die $!;
+open STDOUT, '>&', $out or die $!;
+my $set_std_handle = api('SetStdHandle', 'IN');
+$set_std_handle->Call(0xfffffff6, Win32API::File::GetOsFHandle(\*STDIN)) or die "SetStdHandle stdin: $^E\n";
+$set_std_handle->Call(0xfffffff5, Win32API::File::GetOsFHandle(\*STDOUT)) or die "SetStdHandle stdout: $^E\n";
 my $get_mode = api('GetConsoleMode', 'NP');
 my $write_input = api('WriteConsoleInputW', 'NPIP');
 
@@ -59,7 +64,7 @@ my ($initial_in, $initial_out) = (mode($input), mode($output));
 # i, XXX (one repeated event), left, A, Esc, undo, redo, search, save and quit.
 queue(key(ord 'i'), key(ord('X'), 0, 3), key(0, 0x25), key(ord 'A'),
     key(27, 0x1b), map(key(ord $_), split //, "u\x12/two\r:wq\r"));
-system('cmd.exe /d /c pvim.cmd "notes file.txt" <CONIN$ >CONOUT$') == 0
+system('cmd.exe /d /c pvim.cmd "notes file.txt"') == 0
     or die "Interactive pvim.cmd failed: $?\n";
 mode($input) == $initial_in && mode($output) == $initial_out
     or die "Console modes changed after pvim quit\n";
@@ -69,7 +74,7 @@ close $result or die $!;
 
 copy("notes file.txt", "notes.txt") or die $!;
 queue(map(key(ord $_), split //, ":w imported.txt\r:q\r"));
-system('cmd.exe /d /c "type notes.txt | pvim.cmd >CONOUT$"') == 0
+system('cmd.exe /d /c "type notes.txt | pvim.cmd"') == 0
     or die "Interactive pipe import failed: $?\n";
 open $result, '<:raw', 'imported.txt' or die $!;
 { local $/; <$result> eq "XXAXone\r\ntwo\r\n" or die "Unexpected console import\n" }
