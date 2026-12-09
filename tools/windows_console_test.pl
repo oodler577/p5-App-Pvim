@@ -76,7 +76,7 @@ close $result or die $!;
 copy("notes file.txt", "notes.txt") or die $!;
 queue(map(key(ord $_), split //, ":w imported.txt\r:q\r"));
 open my $batch, '>:raw', 'pipe-test.cmd' or die $!;
-print {$batch} "\ notes.txt | pvim.cmd - 2>pipe-errors.txt\r\n";
+print {$batch} "\@type notes.txt | pvim.cmd - 2>pipe-errors.txt\r\n";
 close $batch or die $!;
 my $pipe_status = system('cmd.exe /d /c pipe-test.cmd');
 if ($pipe_status) {
