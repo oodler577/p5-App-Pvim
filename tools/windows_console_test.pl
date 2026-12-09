@@ -75,8 +75,15 @@ close $result or die $!;
 
 copy("notes file.txt", "notes.txt") or die $!;
 queue(map(key(ord $_), split //, ":w imported.txt\r:q\r"));
-system('cmd.exe /d /c "type notes.txt | pvim.cmd"') == 0
-    or die "Interactive pipe import failed: $?\n";
+open my $batch, '>:raw', 'pipe-test.cmd' or die $!;
+print {$batch} "\ notes.txt | pvim.cmd - 2>pipe-errors.txt\r\n";
+close $batch or die $!;
+my $pipe_status = system('cmd.exe /d /c pipe-test.cmd');
+if ($pipe_status) {
+    open my $errors, '<', 'pipe-errors.txt' or die "Pipe test failed ($pipe_status): $!\n";
+    local $/;
+    die "Pipe test failed ($pipe_status): ", <$errors>;
+}
 open $result, '<:raw', 'imported.txt' or die $!;
 { local $/; <$result> eq "XXAXone\r\ntwo\r\n" or die "Unexpected console import\n" }
 close $result or die $!;
