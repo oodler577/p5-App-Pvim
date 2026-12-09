@@ -60,14 +60,15 @@ chdir $dir or die $!;
 open my $fixture, '>:raw', 'notes file.txt' or die $!;
 print {$fixture} "one\r\ntwo\r\n";
 close $fixture or die $!;
+system('cmd.exe /d /c pvim.cmd --version') == 0 or die "Cannot start pvim.cmd: $?\n";
 my ($initial_in, $initial_out) = (mode($input), mode($output));
 # i, XXX (one repeated event), left, A, Esc, undo, redo, search, save and quit.
 queue(key(ord 'i'), key(ord('X'), 0, 3), key(0, 0x25), key(ord 'A'),
     key(27, 0x1b), map(key(ord $_), split //, "u\x12/two\r:wq\r"));
 system('cmd.exe /d /c pvim.cmd "notes file.txt"') == 0
     or die "Interactive pvim.cmd failed: $?\n";
-mode($input) == $initial_in && mode($output) == $initial_out
-    or die "Console modes changed after pvim quit\n";
+sprintf("%x\/%x", mode($input), mode($output)) eq sprintf("%x\/%x", $initial_in, $initial_out)
+    or die sprintf("Console modes changed after pvim quit (input %x to %x, output %x to %x)\n", $initial_in, mode($input), $initial_out, mode($output));
 open my $result, '<:raw', 'notes file.txt' or die $!;
 { local $/; <$result> eq "XXAXone\r\ntwo\r\n" or die "Unexpected console edit\n" }
 close $result or die $!;
@@ -79,8 +80,7 @@ system('cmd.exe /d /c "type notes.txt | pvim.cmd"') == 0
 open $result, '<:raw', 'imported.txt' or die $!;
 { local $/; <$result> eq "XXAXone\r\ntwo\r\n" or die "Unexpected console import\n" }
 close $result or die $!;
-mode($input) == $initial_in && mode($output) == $initial_out
-    or die "Console modes changed after piped pvim quit\n";
+sprintf("%x\/%x", mode($input), mode($output)) eq sprintf("%x\/%x", $initial_in, $initial_out)
+    or die sprintf("Console modes changed after piped pvim quit (input %x to %x, output %x to %x)\n", $initial_in, mode($input), $initial_out, mode($output));
 chdir $original or die $!;
 print {$log} "Native cmd.exe edit, save, pipe import and mode restoration passed.\n";
-
