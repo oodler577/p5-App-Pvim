@@ -675,14 +675,129 @@ sub key {
     $e->clamp;
 }
 
+package PVim::Terminal::Windows;
+
+use constant {
+    INPUT_COOKED => 0x0007,       # processed, line and echo input
+    INPUT_WINDOW => 0x0008,
+    INPUT_MOUSE => 0x0010,
+    INPUT_QUICK_EDIT => 0x0040,
+    INPUT_EXTENDED => 0x0080,
+    INPUT_VT => 0x0200,
+    OUTPUT_VT => 0x0005,          # processed output and VT processing
+};
+my %virtual_key = (
+    0x08 => "\b", 0x09 => "\t", 0x0d => "\r", 0x1b => "\e",
+    0x21 => 'PAGEUP', 0x22 => 'PAGEDOWN', 0x23 => 'END', 0x24 => 'HOME',
+    0x25 => 'LEFT', 0x26 => 'UP', 0x27 => 'RIGHT', 0x28 => 'DOWN',
+    0x2e => 'DELETE',
+);
+
+sub new {
+    die "Interactive mode requires console output; use --batch otherwise\n" unless -t STDOUT;
+    eval { require Win32::API; require Win32API::File; 1 }
+        or die "Interactive Windows mode requires Win32::API and Win32API::File from Strawberry Perl; use --batch otherwise\n";
+    my $w = bless {}, $_[0];
+    my %signature = (
+        GetConsoleMode => 'NP', SetConsoleMode => 'NI',
+        GetConsoleScreenBufferInfo => 'NP',
+        GetConsoleCursorInfo => 'NP', SetConsoleCursorInfo => 'NP',
+        ReadConsoleInputW => 'NPIP',
+    );
+    for my $name (keys %signature) {
+        $w->{$name} = Win32::API->new('kernel32', $name, $signature{$name}, 'I')
+            or die "Cannot bind Windows console function $name: $^E\n";
+    }
+    $w->{output} = Win32API::File::GetOsFHandle(\*STDOUT);
+    $w->mode($w->{output});
+    return $w;
+}
+
+sub mode {
+    my ($w, $handle) = @_;
+    my $mode = pack('V', 0);
+    $w->{GetConsoleMode}->Call($handle, $mode)
+        or die "Interactive mode requires a Windows console; use --batch otherwise: $^E\n";
+    return unpack('V', $mode);
+}
+
+sub start {
+    my ($w) = @_;
+    $w->{output} = Win32API::File::GetOsFHandle(\*STDOUT);
+    my $input = Win32API::File::GetOsFHandle(\*STDIN);
+    my $input_mode = $w->mode($input);
+    my $output_mode = $w->mode($w->{output});
+    my $cursor = pack('V2', 0, 0);
+    $w->{GetConsoleCursorInfo}->Call($w->{output}, $cursor)
+        or die "Cannot read Windows console cursor: $^E\n";
+    $w->{saved} = [$input, $input_mode, $output_mode, $cursor];
+    my $raw = ($input_mode & ~(INPUT_COOKED | INPUT_MOUSE | INPUT_QUICK_EDIT | INPUT_VT))
+        | INPUT_WINDOW | INPUT_EXTENDED;
+    $w->{SetConsoleMode}->Call($input, $raw)
+        or die "Cannot set Windows console input mode: $^E\n";
+    $w->{SetConsoleMode}->Call($w->{output}, $output_mode | OUTPUT_VT)
+        or die "Cannot enable VT output in this Windows console: $^E\n";
+}
+
+sub stop {
+    my ($w) = @_;
+    return unless my $saved = delete $w->{saved};
+    my ($input, $input_mode, $output_mode, $cursor) = @$saved;
+    $w->{SetConsoleMode}->Call($input, $input_mode);
+    $w->{SetConsoleCursorInfo}->Call($w->{output}, $cursor);
+    $w->{SetConsoleMode}->Call($w->{output}, $output_mode);
+}
+
+sub size {
+    my ($w) = @_;
+    my $info = "\0" x 22; # CONSOLE_SCREEN_BUFFER_INFO
+    $w->{GetConsoleScreenBufferInfo}->Call($w->{output}, $info)
+        or die "Cannot read Windows console dimensions: $^E\n";
+    my ($left, $top, $right, $bottom) = unpack('x10 s<4', $info);
+    return ($bottom - $top + 1, $right - $left + 1);
+}
+
+sub read_key {
+    my ($w) = @_;
+    if ($w->{repeats}) {
+        --$w->{repeats};
+        return $w->{last_key};
+    }
+    while (1) {
+        my $event = "\0" x 20; # INPUT_RECORD, including union alignment
+        my $count = pack('V', 0);
+        $w->{ReadConsoleInputW}->Call($w->{saved}[0], $event, 1, $count)
+            or die "Cannot read Windows console input: $^E\n";
+        my ($type, $down, $repeat, $vk, $scan, $char) = unpack('v x2 V v4', $event);
+        return 'RESIZE' if $type == 4;
+        next unless $type == 1 && $down;
+        my $key = $virtual_key{$vk};
+        $key = chr($char) if !defined($key) && ($char >= 1 && $char < 127);
+        next unless defined $key;
+        $w->{last_key} = $key;
+        $w->{repeats} = $repeat > 1 ? $repeat - 1 : 0;
+        return $key;
+    }
+}
+
+
 package PVim::Terminal;
 use POSIX ();
 use IO::Select;
 use Errno ();
-sub new { return bless { top => 0, left => 0, previous => [], rows => 24, cols => 80 }, $_[0] }
+sub new { return bless { previous => [], rows => 24, cols => 80 }, $_[0] }
 sub start {
     my ($t) = @_;
-    die "Interactive mode requires a POSIX tty and ANSI/VT100 terminal; use --batch otherwise\n" if $^O eq 'MSWin32' || !-t STDIN || !-t STDOUT;
+    if ($^O eq 'MSWin32') {
+        $t->{windows} ||= PVim::Terminal::Windows->new;
+        $t->{windows}->start;
+        binmode STDOUT;
+        $| = 1;
+        print "\e[?1049h\e[2J\e[H";
+        $t->{windows_screen} = 1;
+        return;
+    }
+    die "Interactive mode requires a POSIX tty and ANSI/VT100 terminal; use --batch otherwise\n" if !-t STDIN || !-t STDOUT;
     my $old = POSIX::Termios->new; $old->getattr(fileno(STDIN)) or die "tcgetattr: $!\n";
     my $raw = POSIX::Termios->new; $raw->getattr(fileno(STDIN));
     $raw->setlflag($raw->getlflag & ~(POSIX::ICANON() | POSIX::ECHO() | POSIX::ISIG() | POSIX::IEXTEN()));
@@ -694,6 +809,11 @@ sub start {
 }
 sub stop {
     my ($t) = @_;
+    if (my $w = $t->{windows}) {
+        print "\e[0m\e[?25h\e[?1049l\r\n" if delete $t->{windows_screen};
+        $w->stop;
+        return;
+    }
     if (my $old = delete $t->{old}) { $old->setattr(fileno(STDIN),POSIX::TCSANOW()); print "\e[0m\e[?2004l\e[?1049l\e[?25h\n" }
 }
 sub suspend {
@@ -718,6 +838,12 @@ sub suspend {
 sub DESTROY { $_[0]->stop }
 sub size {
     my ($t) = @_;
+    if (my $w = $t->{windows}) {
+        my ($rows, $cols) = $w->size;
+        $t->{previous} = [] if $rows != $t->{rows} || $cols != $t->{cols};
+        @{$t}{qw(rows cols)} = ($rows, $cols);
+        return;
+    }
     my $size = pack('S4',0,0,0,0);
     # TIOCGWINSZ values differ on Linux and BSD; unknown systems use env/defaults.
     my $request = $^O eq 'linux' ? 0x5413 : $^O =~ /darwin|bsd/ ? 0x40087468 : 0;
@@ -728,6 +854,7 @@ sub size {
 }
 sub read_key {
     my ($t) = @_;
+    return $t->{windows}->read_key if $t->{windows};
     my ($got,$k);
     do { $got = sysread(STDIN,$k,1) } while (!defined($got) && $! == Errno::EINTR());
     return undef unless $got;
@@ -770,20 +897,22 @@ sub display {
 }
 sub draw {
     my ($t,$e) = @_;
-    $t->size; my ($rows,$cols) = @{$t}{qw(rows cols)}; my $height = $rows-2; $e->{page} = $height;
+    $t->size; my ($rows,$cols) = @{$t}{qw(rows cols)}; return if $rows < 4 || $cols < 12;
+    my $height = $rows-2; $e->{page} = $height;
     my $b = $e->{b};
-    $t->{top} = $e->{row} if $e->{row} < $t->{top};
-    $t->{top} = $e->{row}-$height+1 if $e->{row} >= $t->{top}+$height;
+    my $view = $e->{view} ||= { top => 0, left => 0 };
+    $view->{top} = $e->{row} if $e->{row} < $view->{top};
+    $view->{top} = $e->{row}-$height+1 if $e->{row} >= $view->{top}+$height;
     my $digits = length($b->{count}); $digits = 3 if $digits < 3;
     my $gutter = $e->{number} ? $digits+1 : 0; $gutter = 0 if $gutter > $cols-4;
     my $width = $cols-$gutter-1;
     my $cx = length(display(substr($b->line($e->{row}),0,$e->{col}),$e->{tabstop},undef));
-    $t->{left} = $cx if $cx < $t->{left}; $t->{left} = $cx-$width+1 if $cx >= $t->{left}+$width;
+    $view->{left} = $cx if $cx < $view->{left}; $view->{left} = $cx-$width+1 if $cx >= $view->{left}+$width;
     my @screen;
     for my $screen_row (0..$height-1) {
-        my $r = $t->{top}+$screen_row;
+        my $r = $view->{top}+$screen_row;
         if ($r >= $b->{count}) { push @screen,'~'; next }
-        my $text = display($b->line($r),$e->{tabstop},$t->{left}+$width); $text = substr($text,$t->{left},$width);
+        my $text = display($b->line($r),$e->{tabstop},$view->{left}+$width); $text = substr($text,$view->{left},$width);
         my $prefix = $gutter ? sprintf("\e[33m%*d\e[0m ", $gutter-1,$r+1) : '';
         push @screen, $prefix.$text;
     }
@@ -797,7 +926,7 @@ sub draw {
         $output .= sprintf("\e[%d;1H\e[0m%s\e[K",$i+1,$screen[$i]);
     }
     $t->{previous} = \@screen;
-    my ($cy,$x) = $e->{mode} eq 'prompt' ? ($rows,length(safe($e->{prompt}))+1) : ($e->{row}-$t->{top}+1,$gutter+$cx-$t->{left}+1);
+    my ($cy,$x) = $e->{mode} eq 'prompt' ? ($rows,length(safe($e->{prompt}))+1) : ($e->{row}-$view->{top}+1,$gutter+$cx-$view->{left}+1);
     $x = $cols-1 if $x >= $cols;
     print $output.sprintf("\e[%d;%dH\e[?25h",$cy,$x);
 }
@@ -808,6 +937,7 @@ sub splash_frame {
         'Support Us at PerlCommunity.org', '', 'Press any key to begin.');
     # Keep a one-cell margin and center each line and the whole text block.
     # On short terminals remove blank spacers before trimming actual content.
+    return if $t->{rows} < 4 || $t->{cols} < 12;
     my $height = $t->{rows}-2;
     while (@text > $height) {
         my ($blank) = grep { $text[$_] eq '' } 0..$#text;
@@ -829,6 +959,7 @@ sub splash {
     $t->splash_frame;
     while (1) {
         my $k = $t->read_key;
+        if (defined($k) && $k eq 'RESIZE') { $t->splash_frame; next }
         if (defined($k) && $k eq "\x1a") { $t->suspend; next }
         last;
     }
@@ -838,7 +969,7 @@ sub splash {
 package main;
 use Getopt::Long qw(GetOptionsFromArray);
 use Pod::Usage;
-our $VERSION = '0.1.13';
+our $VERSION = '0.1.14';
 sub run {
     my (@args) = @_;
     my ($help,$manual,$version,$batch,$no_splash); my @commands;
@@ -850,11 +981,16 @@ sub run {
     if ($version) { print "pvim $VERSION (Perl $])\n"; return 0 }
     die "One file at a time; tabs are planned\n" if @args > 1;
     my $from_stdin = (@args && $args[0] eq '-') || (!$batch && !@args && !-t STDIN);
+    my $windows = $^O eq 'MSWin32';
     my $keyboard;
+    my $t;
     if ($from_stdin && !$batch) {
-        die "Interactive stdin import requires a POSIX terminal; use --batch otherwise\n"
-            if $^O eq 'MSWin32' || !-t STDOUT;
-        open $keyboard, '<', '/dev/tty'
+        die "Interactive stdin import requires terminal output; use --batch otherwise\n"
+            unless -t STDOUT;
+        # Check the output console before reading potentially unbounded input.
+        $t = PVim::Terminal->new if $windows;
+        $t->{windows} = PVim::Terminal::Windows->new if $windows;
+        open $keyboard, '<', ($windows ? 'CONIN$' : '/dev/tty')
             or die "No controlling terminal for stdin import; use --batch with explicit '-' otherwise: $!\n";
     }
     my $e = PVim::Editor->new($from_stdin
@@ -864,22 +1000,23 @@ sub run {
     if ($keyboard) { open STDIN, '<&', $keyboard or die "Attach keyboard terminal: $!\n" }
     for my $cmd (@commands) { $e->ex($cmd); last if $e->{quit} }
     return 0 if $batch || $e->{quit};
-    my $t = PVim::Terminal->new;
+    $t ||= PVim::Terminal->new;
     local $SIG{TERM} = sub { die "Terminated; unsaved changes were not written\n" };
     local $SIG{HUP} = sub { die "Terminal disconnected; unsaved changes were not written\n" };
     local $SIG{INT} = sub { die "Interrupted; unsaved changes were not written\n" };
     local $SIG{WINCH} = sub {
         $e->{redraw} = 1;
         $t->splash_frame if $t->{in_splash} && $t->{old};
-    };
+    } unless $windows;
     $e->{before_filter} = sub { $t->stop };
     $e->{shell_wait} = sub {
         print "\nPress ENTER to return to pvim: ";
+        if ($windows) { scalar <STDIN>; return }
         while (sysread(STDIN,my $answer,1)) { last if $answer eq "\n" || $answer eq "\r" }
     };
     $e->{after_filter} = sub { $t->start; $t->{previous} = []; $e->{redraw} = 1 };
     $t->{on_resume} = sub { $e->{redraw} = 1; $t->{in_splash} ? $t->splash_frame : $t->draw($e) };
-    local $SIG{TSTP} = sub { $t->suspend };
+    local $SIG{TSTP} = sub { $t->suspend } unless $windows;
     my $ok = eval {
         $t->start; $t->splash unless @args || $no_splash || $from_stdin;
         my $pasting = 0;
@@ -887,7 +1024,8 @@ sub run {
             $t->draw($e) unless $pasting;
             my $k = $t->{queued} && @{$t->{queued}} ? shift @{$t->{queued}} : $t->read_key;
             last unless defined $k;
-            if ($k eq "\x1a" && !$pasting) { $t->suspend; next }
+            next if $k eq 'RESIZE';
+            if ($k eq "\x1a" && !$pasting) { $t->suspend unless $windows; next }
             if ($k eq 'PASTE_START') {
                 $pasting = 1; $e->insert_mode if $e->{mode} eq 'normal' || $e->{mode} eq 'prompt'; next;
             }
@@ -933,7 +1071,7 @@ Maybe it's a minimal Unix install without gcc, make, or a way to add OS packages
 I'd still like to have a capable editor there.
 
 The goal is a highly capable, Perl-centric Vim replacement that you can copy
-into your own account and use. One Perl file, core modules, Perl 5.10 and up.
+into your own account and use. One Perl file and Perl 5.10 and up.
 No root, no compiler, and no CPAN dependency hunt to get the editor running.
 The standalone download includes the editor and this manual.
 
@@ -950,18 +1088,19 @@ systems; the supported commands and present limits are spelled out below.
 
 =head1 REQUIREMENTS
 
-You need Perl 5.10+ with its standard library, a POSIX shell account with an
-ANSI/VT100 terminal, and writable space for temporary files and your edits.
+You need Perl 5.10+ with its standard library and writable space for temporary
+files and your edits. On Unix use a POSIX tty with an ANSI/VT100 terminal.
+Native Windows interactive editing uses a VT-capable console and the
+Win32::API and Win32API::File libraries supplied by stock Strawberry Perl.
 A hosting account that only runs CGI scripts, without an interactive shell,
 won't provide the terminal needed for full-screen editing. Local scripts must
 be allowed to run under your account's existing restrictions.
 
 The standalone file includes pvim, not Perl itself or missing core libraries.
 Some distributions split the standard library into separate OS packages.
-Perl::Tidy is optional; everything else the editor needs comes with a full Perl.
+Perl::Tidy is optional. The Unix and batch paths use the standard library.
 
-Interactive tests cover Linux and macOS. Native Windows supports the editing
-engine and batch commands; its console UI isn't implemented. Other Unix systems,
+See the portability record for interactive test coverage. Other Unix systems,
 32-bit builds and vintage machines still need testing. See
 L<https://github.com/oodler577/pvim/blob/master/docs/PORTABILITY.md> for the record.
 The earliest tested Perl is 5.10.1; 5.10.0 is the compatibility target.
@@ -1018,8 +1157,8 @@ to discard it, and C<:q!> explicitly discards it. No startup splash is shown.
 pvim waits for EOF before editing begins. A command that keeps writing forever
 needs to finish or be terminated first. Temporary-disk and giant-line limits still apply.
 
-Interactive keystrokes are read separately from the POSIX controlling terminal
-(C</dev/tty>); input text is never executed as editor commands. Terminal stdout
+Interactive keystrokes come from the attached terminal (C</dev/tty> on Unix
+or C<CONIN$> on Windows). Imported input is treated as file bytes. Terminal stdout
 is required. Without a controlling terminal, startup fails before consuming the
 input. Redirecting screen output into another pipeline is not supported.
 C<--batch> imports stdin only with explicit C<-> and requires no terminal.
@@ -1135,7 +1274,7 @@ Command-history C<:!!>, filename C<%>/C<#> expansion inside shell commands, gene
 C<!motion> filters, and ordinary C<:r file> are not implemented yet. Only explicitly
 typed shell/read/filter commands execute programs.
 
-POSIX uses C</bin/sh -c>; native Windows batch uses COMSPEC/cmd.exe. Commands must
+POSIX uses C</bin/sh -c>; native Windows uses COMSPEC/cmd.exe. Commands must
 read stdin and write replacement text to stdout; pipelines/redirection follow
 the shell's semantics. A nonzero command status, output-read error or edit failure
 leaves the buffer unchanged. Up to 4096 stderr bytes become a status diagnostic.
@@ -1190,7 +1329,7 @@ not an atomic compare-and-swap against concurrent writers. Avoid concurrent edit
 On normal exit and handled terminal errors the tty is restored. SIGKILL, power
 failure and terminal loss can lose unsaved edits; this release has no recovery.
 All handled interactive exits restore the main screen and emit a newline.
-Ctrl-Z restores terminal settings and suspends the editor from normal, insert,
+On POSIX, Ctrl-Z restores terminal settings and suspends the editor from normal, insert,
 replace, command-prompt or splash mode. Resume the shell job with C<fg> to restore
 the editing screen and mode, retaining unsaved changes. External SIGTSTP follows
 the same path. Bracketed-paste control bytes do not trigger suspension.
@@ -1201,7 +1340,8 @@ for four or more digits without truncating numbers. The number color is terminal
 UI styling, independent of the deferred syntax-highlighting feature.
 
 Ctrl-C is a normal input byte in raw mode; use Escape then C<:q> to quit. Terminal
-resize is handled at the next keypress. Native Windows interactive UI is pending.
+resize is handled through events on Windows. In Windows Command Prompt, switch
+to Insert mode before pasting. Console keyboard text is limited to ASCII.
 
 =head1 INSTALLATION
 
@@ -1214,7 +1354,13 @@ it as C<pvim>, and make it executable:
 
 That's the editor. There is nothing to compile or unpack at startup. It uses
 the Perl interpreter on PATH and needs no make, gcc, module installation or
-separate fat-packing step. The two standalone release assets have identical bytes.
+separate fat-packing step. The two Unix standalone release assets have identical bytes.
+
+On Windows, download C<pvim.cmd> and start Strawberry Perl's portable shell
+(C<portableshell.bat>) or use a Command Prompt with Strawberry Perl on PATH.
+Run C<pvim notes.txt> from the download folder or put that folder on PATH.
+The launcher and editor are in the same file. No CPAN install is needed on
+stock Strawberry Perl.
 
 To keep it in your account:
 

@@ -3,7 +3,7 @@
 | Symptom | Check or action |
 | --- | --- |
 | `Can't locate ... in @INC` at startup | Check that the host's complete Perl standard library is installed. A minimal binary may omit core packages. |
-| Interactive mode requires a POSIX tty | Run inside a terminal on Linux/macOS/WSL, not an output-only IDE panel, downstream output pipe, or native Windows console. Piped input is supported with a controlling terminal. |
+| Interactive mode requires a POSIX tty | Run inside a terminal and leave screen output attached to it. On Windows, use a VT-capable Command Prompt with stock Strawberry Perl. |
 | `Permission denied` launching the file | Run `chmod +x /path/to/pvim`, then call `/path/to/pvim` directly. Check that Perl is on PATH and the filesystem permits execution. |
 | `Perl::Tidy is unavailable` | Optional formatter must be installed for the same interpreter. Ordinary editing does not need it. |
 | New file has no name | Save with `:w filename.pl`. |

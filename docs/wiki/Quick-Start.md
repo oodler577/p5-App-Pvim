@@ -2,7 +2,7 @@
 
 On a Linux system with a full Perl 5.10+ installation, including Debian with Perl
 5.40, open a shell inside your usual terminal emulator. macOS and WSL also provide
-suitable POSIX environments. Native Windows interactive mode is pending.
+suitable POSIX environments and Windows Command Prompt with Strawberry Perl.
 
 If you have no install privileges or build tools, use the standalone file:
 

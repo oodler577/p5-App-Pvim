@@ -1,18 +1,8 @@
-pvim 0.1.13 replaces the four Python test/audit scripts with Perl equivalents:
+pvim 0.1.14 adds a portable `pvim.cmd` launcher for Windows Command Prompt.
+Download it, start a stock Strawberry Perl Portable shell, and run
+`pvim notes.txt`. The launcher includes the same editor as the Unix standalone
+download. It uses the Windows console modules already shipped in Strawberry Perl.
 
-- `tools/pty_test.pl`: the same 22 real-terminal scenarios, including suspend/fg,
-  stdin import, shell commands, colors, paste, resizing and terminal restoration.
-- `tools/pipe_test.pl`: real stdin pipes on Linux, macOS and native Windows,
-  with binary/line-ending round trips, batch editing and unsaved-input guards.
-- `tools/wiki_test.pl`: idempotent generation, stale-page cleanup, bad-link
-  rejection, and guarded publication against a local Git remote.
-- `tools/cpan_audit.pl`: archive allowlist, complete MANIFEST, metadata, core-only
-  runtime prerequisites, valid POD and identical generated executable checks.
-
-CI and documentation use the Perl tools. IO::Pty is needed only for POSIX author
-terminal tests; the editor and consumer test suite keep their core-only runtime
-requirements. The audit uses JSON::PP and Pod::Checker on the author machine.
-There are no Python scripts or Python dependencies left in the repository.
-
-Editing behavior is unchanged. This remains an early Vim replacement for
-restricted accounts where Perl is available. No upload to PAUSE is performed.
+Native console editing includes navigation keys, Escape, resize, shell commands,
+and stdin import. Switch to Insert mode before pasting into the Windows console.
+Keyboard text is ASCII, and the file store preserves the original line endings.

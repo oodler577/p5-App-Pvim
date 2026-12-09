@@ -75,7 +75,7 @@ Numeric line addresses, `.`, `$`, and `%` are supported. Address offsets such as
 filename expansion inside commands, `!motion`, and ordinary `:r file` are pending.
 Normal-mode `2!!` prepares a filter for two lines starting at the cursor.
 
-POSIX uses `/bin/sh -c`; native Windows batch uses COMSPEC/cmd.exe. Shell pipelines
+POSIX uses `/bin/sh -c`; native Windows uses COMSPEC/cmd.exe. Shell pipelines
 and redirection follow that shell's rules. Commands run synchronously. Core pipe
 capture cannot deadlock from full stdout/stderr pipes because captures are files;
 the command itself can still hang or use significant resources. Undo reverses

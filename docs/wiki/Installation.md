@@ -9,7 +9,7 @@ shell/terminal; CGI access alone doesn't provide a full-screen editor.
 
 - Full Perl **5.10+**, including its standard modules (POSIX, Digest::SHA,
   File::Temp, Getopt::Long, Pod::Usage and the other bundled libraries).
-- A POSIX tty and ANSI/VT100 terminal for interactive editing.
+- A POSIX tty and ANSI/VT100 terminal, or a VT-capable Windows Command Prompt with Strawberry Perl.
 - Writable temporary disk space; see [Large Files](Large-Files).
 - Optional `Perl::Tidy`, for formatting only.
 
@@ -36,6 +36,15 @@ chmod +x "$HOME/.local/bin/pvim"
 If `~/.local/bin` is in your PATH, run `pvim file.pl`. Otherwise use its full path,
 or add that directory to your shell's PATH configuration. The executable selects
 the Perl interpreter on PATH through its shebang.
+
+## Windows Command Prompt
+
+Download [pvim.cmd](https://github.com/oodler577/pvim/releases/download/v@@VERSION@@/pvim.cmd).
+Start Strawberry Perl Portable with `portableshell.bat` or open a Command Prompt
+with Strawberry Perl on PATH. Run `pvim notes.txt` from the download folder or
+put that folder on PATH. Quote paths with spaces, for example
+`pvim "notes file.txt"`. Press `i` to edit, Escape to leave Insert mode, and
+enter `:wq` to save and return to the prompt. Paste into Insert mode.
 
 ## Check downloads
 

@@ -15,9 +15,9 @@ Large files use temporary disk storage. Visual selection, tabs, splits,
 dot-repeat, Vimscript, plugins and crash recovery aren't implemented yet;
 editing is byte oriented. The [full manual](Full-Manual) covers what's available.
 
-You need a full Perl standard library, writable temporary space, a POSIX terminal
-and permission to run your own scripts. Interactive testing covers Linux and
-macOS; native Windows supports batch and engine use. See [Portability](Portability)
+You need a full Perl standard library, writable temporary space, and an
+interactive terminal. Use a POSIX tty on Unix or a Command Prompt with stock
+Strawberry Perl on Windows. See [Portability](Portability)
 for the test record. The opening title remains **pvim - portable vim clone**.
 
 **Start here:** [Quick Start](Quick-Start) · [Download and Installation](Installation) ·

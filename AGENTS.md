@@ -14,7 +14,7 @@
   Do not edit generated wiki pages as the permanent source of a change.
 - The VM also publishes from master hourly using a separate checkout. Preserve
   this job's clean-worktree and fast-forward-only guards; do not export its keys.
-- Releases must include `pvim-standalone.pl`, the identical `pvim` alias, source
+- Releases must include `pvim-standalone.pl`, the identical `pvim` alias, the generated `pvim.cmd`, source
   archive and SHA256SUMS. `tools/release.pl` builds them. No FatPacker dependency
   is needed while the runtime has no non-core dependencies.
 - Run checks appropriate to a change. Runtime changes require the core suite and

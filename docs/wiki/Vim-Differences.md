@@ -23,7 +23,7 @@ Supported controls are fully listed in [Command Reference](Command-Reference).
 | Configuration | CLI/ex toggles; no vimrc or persistent configuration file |
 | Shell integration | `:!` execution, ranged filters, `!!`, and `:r !` output insertion; no filename/history expansion yet |
 | Recovery | No swap recovery, crash journal or autosave |
-| Windows | Native batch/engine support; interactive mode needs POSIX/WSL |
+| Windows | Native console editing with Strawberry Perl and a VT-capable console |
 
 Compared with the referenced XVI2 quick help: pvim uses `gg` rather than a lone
 `g` for the top of the file; `^` is first nonblank and `0` is absolute line start.

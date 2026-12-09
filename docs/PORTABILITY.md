@@ -8,12 +8,13 @@ interactive shell/terminal, permission to run scripts and writable temporary
 space. The test record below covers platforms, not every hosting provider's
 account policy.
 
-- Runtime: one file; full Perl 5.10.0+ with its bundled core modules.
+- Runtime: one file and full Perl 5.10.0+ with its bundled core modules.
+  Windows interactive mode uses Win32::API and Win32API::File from Strawberry Perl.
 - UI: POSIX Termios plus ANSI/VT100 escapes. Linux and macOS have PTY integration
   coverage in CI. BSD-style window-size ioctl is implemented but real BSD runner
   coverage is pending. Other POSIX platforms fall back to LINES/COLUMNS or 24x80.
-- Windows: byte-storage engine, ex commands, CLI, tests and batch mode. Native
-  console raw input is not implemented; WSL provides the interactive environment.
+- Windows: native console key events and VT output through `pvim.cmd`.
+  Use the stock Strawberry Perl Portable shell. Batch retains its core-only path.
 - CPU: verified runner coverage includes Linux/Windows x86-64 and macOS ARM64.
   Multi-gigabyte work should use 64-bit Perl with large-file seek support.
   32-bit builds, other CPU architectures and actual vintage hosts are unverified.
@@ -30,7 +31,7 @@ bundles pvim itself, not a Perl interpreter or copies of the Perl core library.
 
 The splash reads **pvim - portable vim clone**. Here, portable means that the
 single-file source and tested command subset run across the environments below
-without a privileged application install or non-core runtime modules. It does not
+without a privileged application install or a separate CPAN install on the documented distributions. It does not
 mean every system with a Perl binary, every terminal, or all of Vim's behavior.
 The intended replacement is being built in stages; the command manual records
 what the current release can do.
@@ -51,7 +52,7 @@ adding a job to a workflow alone doesn't establish support.
 | --- | --- | --- |
 | GitHub Linux x86-64 runner | 5.10.1, 5.16, 5.24, 5.32, 5.40, 5.42 | Core/CLI/POD suite and 22 real POSIX PTY scenarios and OS-pipe integration |
 | GitHub macOS ARM64 runner | 5.10.1, 5.16, 5.24, 5.32, 5.40, 5.42 | Core/CLI/POD suite and 22 real POSIX PTY scenarios and OS-pipe integration |
-| GitHub Windows x86-64 runner | 5.10.1, 5.16, 5.24, 5.32, 5.40, 5.42 | Engine, CLI, ex, batch and OS-pipe integration; native interactive UI unavailable |
+| GitHub Windows x86-64 runner | 5.10.1, 5.16, 5.24, 5.32, 5.40, 5.42 | Engine, CLI, ex, batch and OS-pipe integration; historical run, before native interactive support |
 | Debian bookworm slim | Distro Perl | Core suite as unprivileged nobody; separate container UI tests are not run |
 | Ubuntu 24.04 container | Distro Perl | Core suite as unprivileged nobody |
 | Alpine 3.22 / musl | Distro Perl | Core suite as unprivileged nobody |
@@ -81,12 +82,13 @@ the shell and tty remain alive. See [Apple's terminal driver](https://github.com
 
 ## Not yet verified
 
-- Native Windows interactive console mode is not implemented. WSL is a plausible
-  Linux route, but has not been independently exercised in this CI matrix.
+- Windows 10 22H2 Console Host and a Windows Terminal Command Prompt profile
+  need separate desktop confirmation. The Windows console CI job uses stock
+  Strawberry Perl 5.42.3.1 x64 on Windows Server 2022.
 - FreeBSD/OpenBSD/NetBSD, Solaris, AIX, other Unix systems and Intel macOS are
   unverified. BSD-style resize support in code is not a BSD test result.
 - 32-bit builds, other CPU architectures, vintage systems and unusual terminals
-  are unverified. Full standard Perl libraries and a POSIX tty/ANSI terminal are
+  are unverified. Full standard Perl libraries and a supported interactive terminal are
   requirements, not optional components supplied by the standalone file.
 - Text editing is byte-oriented; non-ASCII bytes are escaped for display.
 - Host scratch/destination disk capacity, filesystem semantics and the workload

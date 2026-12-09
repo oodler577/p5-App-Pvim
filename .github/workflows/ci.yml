@@ -1,7 +1,7 @@
 name: Portability and release
 on:
   push:
-    branches: [master]
+    branches: [master, windows-cmd]
     tags: ['v*']
   pull_request:
   workflow_dispatch:
@@ -49,6 +49,28 @@ jobs:
       - name: Bounded-memory storage benchmark
         if: runner.os == 'Linux' && matrix.perl == '5.10'
         run: /usr/bin/time -v perl tools/benchmark.pl 128
+  windows-console:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch stock Strawberry Perl Portable
+        shell: pwsh
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP strawberry-portable.zip
+          $root = Join-Path $env:RUNNER_TEMP 'Strawberry Perl Portable'
+          curl.exe --fail --location --retry 3 'https://github.com/StrawberryPerl/Perl-Dist-Strawberry/releases/download/SP_54231_64bit/strawberry-perl-5.42.3.1-64bit-portable.zip' --output $zip
+          if ($LASTEXITCODE -ne 0) { throw 'Strawberry Perl download failed' }
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '6a081a811781c30aca51dbc036afd93092af91e3297901f02c17043795a10690') { throw 'Strawberry Perl SHA-256 mismatch' }
+          Expand-Archive $zip $root
+          "$root\perl\bin" >> $env:GITHUB_PATH
+          "$root\c\bin" >> $env:GITHUB_PATH
+      - name: Test the portable launcher in a Windows console
+        timeout-minutes: 4
+        run: |
+          perl tools/release.pl
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          perl tools/windows_console_test.pl
+
   tidy:
     runs-on: ubuntu-latest
     steps:
@@ -131,7 +153,7 @@ jobs:
           path: App-Pvim-*.tar.gz
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [perl, tidy, minimal-linux, package, cpan]
+    needs: [perl, windows-console, tidy, minimal-linux, package, cpan]
     runs-on: ubuntu-latest
     permissions:
       contents: write

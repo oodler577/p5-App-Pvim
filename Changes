@@ -1,3 +1,8 @@
+0.1.14  2026-12-09
+     - added native Windows Command Prompt editing with stock Strawberry Perl
+     - generated the standalone pvim.cmd launcher from the same Perl runtime
+     - added Windows console integration coverage for editing and stdin import
+
 0.1.13  2026-11-15
      - captured and checked expected CLI diagnostics to keep test output clean
      - kept real-pipe coverage on old native Windows Perls using a Perl argv
