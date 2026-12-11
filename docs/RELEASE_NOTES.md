@@ -6,3 +6,7 @@ download. It uses the Windows console modules already shipped in Strawberry Perl
 Native console editing includes navigation keys, Escape, resize, shell commands,
 and stdin import. Switch to Insert mode before pasting into the Windows console.
 Keyboard text is ASCII, and the file store preserves the original line endings.
+
+Windows installation tests use the default temporary directory. To run the
+optional 3 GiB storage test on Windows, set `PVIM_TEST_LARGE_OFFSET=1` where the
+temporary volume has enough space.

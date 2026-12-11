@@ -2,6 +2,8 @@
      - added native Windows Command Prompt editing with stock Strawberry Perl
      - generated the standalone pvim.cmd launcher from the same Perl runtime
      - added Windows console integration coverage for editing and stdin import
+     - made the 3 GiB storage test opt-in on Windows so installation tests can
+       use the default temporary directory
 
 0.1.13  2026-11-15
      - captured and checked expected CLI diagnostics to keep test output clean
