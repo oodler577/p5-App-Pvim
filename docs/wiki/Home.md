@@ -11,7 +11,7 @@ compiler, build step or CPAN module installation needed.
 
 Current documented version: **@@VERSION@@**. The editing modes, familiar motions,
 search/substitution, undo/redo, shell filters and optional perltidy are here.
-Large files use temporary disk storage. Visual selection, tabs, splits,
+Large files use temporary disk storage. Visual selection, splits,
 dot-repeat, Vimscript, plugins and crash recovery aren't implemented yet;
 editing is byte oriented. The [full manual](Full-Manual) covers what's available.
 

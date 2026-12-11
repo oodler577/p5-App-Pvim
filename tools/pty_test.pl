@@ -291,6 +291,19 @@ case 'quit guard and resize'=>sub {
     my $s=start({},'--no-splash',$path); $s->send('iunsaved'); $s->send("\e"); $s->send(":q\r"); contains($s,'Unsaved changes');
     $s->resize(12,40); $s->signal('WINCH'); $s->send("\x0c"); quit_ok($s,":q!\r"); ok(!-e $path,'discard did not create file');
 };
+case 'document tabs preserve position and save independently'=>sub {
+    my $other = "$path second";
+    write_file($path, "first\nline\n");
+    write_file($other, "second\r\n");
+    my $s = start({}, '-p', $path, $other);
+    $s->send("jliX\egtiY\egT");
+    contains($s, '2,2', 'first tab cursor restored');
+    $s->send(":qa\r");
+    contains($s, 'Unsaved changes in open tabs');
+    quit_ok($s, ":wq\r:wq\r");
+    is(bytes($path), "first\nlXine\n", 'saved first tab');
+    is(bytes($other), "Ysecond\r\n", 'saved second tab with CRLF');
+};
 case 'signal restores terminal'=>sub {
     my $s=start({},'--no-splash'); $s->signal('TERM'); isnt($s->wait_exit,0,'signal exit nonzero'); contains($s,'Terminated'); like($s->{output},qr/\n\z/,'signal newline');
 };

@@ -14,7 +14,7 @@ no root, compiler, build step or CPAN module installation.
 
 The basics are already here: familiar motions and editing modes, search,
 substitution, undo/redo, shell filters, optional perltidy, and disk-backed large
-files. This is still an early release; visual selection, tabs, splits, dot-repeat,
+files. This is still an early release; visual selection, splits, dot-repeat,
 Vimscript and plugins aren't implemented. Text editing is byte oriented and
 there's no crash recovery yet. See [Vim differences](https://github.com/oodler577/pvim/wiki/Vim-Differences).
 
@@ -78,7 +78,7 @@ stdin import requires explicit `-`. See `pvim --manual` for limits and examples.
 - An unnamed startup shows centered splash text that recenters on terminal resize;
   it includes “Support Us at PerlCommunity.org”.
 
-The embedded POD is the complete command and CLI reference. No tabs, splits,
+The embedded POD is the complete command and CLI reference. No splits,
 visual selection, dot-repeat, or full Vim compatibility yet.
 
 ## Large files

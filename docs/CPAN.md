@@ -90,5 +90,5 @@ manual pointing to the complete command manual and wiki.
 Before a first PAUSE upload, verify the releasing account's App::Pvim namespace
 permissions and explicitly authorize publication. No credentials or ownership
 are inferred from a successful build. Broadly useful missing features (Unicode
-editing, recovery, visual mode, tabs) are documented limitations rather than
+editing, recovery, visual mode) are documented limitations rather than
 packaging blockers; human terminal testing remains valuable before publishing.

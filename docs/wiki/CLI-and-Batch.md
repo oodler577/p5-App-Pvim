@@ -2,6 +2,7 @@
 
 ```text
 pvim [--no-splash] [file]
+pvim -p first.pl "second file.pl"
 pvim --help
 pvim --manual
 pvim -v
@@ -15,11 +16,12 @@ pvim --batch -c '%s/old/new/g' -c w file.pl
 | `--manual` | Complete embedded POD, without needing perldoc |
 | `-v`, `--version` | Editor and Perl versions; `-v` is an explicitly confirmed exception to Vim |
 | `--no-splash` | Suppress the centered unnamed-buffer startup splash |
+| `-p` | Open each named document in its own tab |
 | `--batch` | Run ex commands without opening a terminal |
 | `--command`, `-c` | Execute an ex command; repeat as needed |
 | `--` | End options before a filename beginning with `-` |
 
-One file is accepted at a time. CLI commands run before interactive mode unless
+Use `-p` to open multiple files. CLI commands run before interactive mode unless
 `--batch` is set or a command quits. Commands after a quitting command are not run.
 
 Batch example with a filename containing spaces:
@@ -44,6 +46,19 @@ by contrast, are processed by your shell.
 The same storage and command implementation powers interactive and batch modes.
 This is suitable for agent-driven edits when its supported ex operations are useful.
 See [Command Reference](Command-Reference) for that supported subset.
+
+## Document tabs
+
+Open another file with `:tabedit filename` or start an unnamed document with
+`:tabnew`. Use `gt` and `gT` to switch tabs. `3gt` jumps to tab three.
+`:tabnext` and `:tabprevious` also switch tabs. The active tab is highlighted
+and modified documents carry a `+`. Each tab remembers its cursor and scroll.
+Tabs on the same file share the buffer and its undo history.
+
+`:wq` saves and closes the active tab. `:q` closes the active tab and exits
+when it is the last tab. `:tabclose` requires another tab to remain open.
+`:q!` and `:tabclose!` can discard edits when closing their last view.
+`:qa` checks all tabs for unsaved edits and `:qa!` discards them and exits.
 
 ## Shell commands, filters and output insertion
 

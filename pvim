@@ -225,10 +225,104 @@ sub save {
 }
 
 package PVim::Editor;
+use Cwd qw(abs_path);
+use File::Basename qw(dirname basename);
+
+my @view_fields = qw(b row col view number tabstop register regtext regline);
+
 sub new {
     my ($class, $store) = @_;
     return bless { b => $store, row => 0, col => 0, mode => 'normal', number => 0,
         tabstop => 8, message => '', pending => '', count => '', register => [], page => 20 }, $class;
+}
+sub remember_tab {
+    my ($e) = @_;
+    $e->{tab} = 0 unless defined $e->{tab};
+    my %view;
+    @view{@view_fields} = @{$e}{@view_fields};
+    $e->{tabs}[$e->{tab}] = \%view;
+}
+sub select_tab {
+    my ($e, $index) = @_;
+    $e->{tab} = $index;
+    @{$e}{@view_fields} = @{$e->{tabs}[$index]}{@view_fields};
+    $e->clamp;
+    $e->{redraw} = 1;
+}
+sub path_key {
+    my ($path) = @_;
+    return unless defined($path) && length($path);
+    my $parent = abs_path(dirname($path));
+    my $absolute = abs_path($path) || (defined($parent)
+        ? File::Spec->catfile($parent, basename($path)) : File::Spec->rel2abs($path));
+    return File::Spec->case_tolerant ? lc($absolute) : $absolute;
+}
+sub open_store {
+    my ($e, $path) = @_;
+    my $key = path_key($path);
+    return unless defined $key;
+    for my $view (@{$e->{tabs}}) {
+        my $store = $view->{b};
+        my $open_key = path_key($store->{path});
+        return $store if defined($open_key) && $open_key eq $key;
+    }
+    return;
+}
+sub new_tab {
+    my ($e, $path) = @_;
+    $e->remember_tab;
+    my $store = $e->open_store($path) || PVim::Store->load($path);
+    my $view = PVim::Editor->new($store);
+    @{$view}{qw(number tabstop)} = @{$e}{qw(number tabstop)};
+    my $index = $e->{tab} + 1;
+    splice @{$e->{tabs}}, $index, 0, $view;
+    $e->select_tab($index);
+}
+sub move_tab {
+    my ($e, $offset, $number) = @_;
+    $e->remember_tab;
+    my $total = @{$e->{tabs}};
+    my $index = defined($number) ? $number - 1 : ($e->{tab} + $offset) % $total;
+    die "Tab number out of range\n" if $index < 0 || $index >= $total;
+    $e->select_tab($index);
+}
+sub last_view {
+    my ($e) = @_;
+    $e->remember_tab;
+    return 1 == grep { $_->{b} == $e->{b} } @{$e->{tabs}};
+}
+sub close_tab {
+    my ($e, $force, $tabclose) = @_;
+    my $last_view = $e->last_view;
+    my $total = @{$e->{tabs}};
+    die "Cannot close the last tab; use :q\n" if $tabclose && $total == 1;
+    die "Unsaved changes; use :q!\n" if !$force && $last_view && $e->{b}->dirty;
+    if ($total == 1) { $e->{quit} = 1; return }
+    splice @{$e->{tabs}}, $e->{tab}, 1;
+    $e->select_tab($e->{tab} == $total - 1 ? $e->{tab} - 1 : $e->{tab});
+}
+sub edit_file {
+    my ($e, $path, $force, $command) = @_;
+    my $last_view = $e->last_view;
+    my $existing = $e->open_store($path);
+    my $old = $e->{b};
+    my $reload = $existing && $existing == $old;
+    die "Unsaved changes; use :$command!\n"
+        if !$force && $old->dirty && ($last_view || $reload);
+    my $store = $existing && !$reload ? $existing : PVim::Store->load($path);
+    if ($reload) {
+        for my $view (@{$e->{tabs}}) {
+            next unless $view->{b} == $old;
+            $view->{b} = $store;
+            $view->{register} = [];
+            delete @{$view}{qw(regline regtext)};
+        }
+    }
+    $e->{b} = $store;
+    ($e->{row}, $e->{col}) = (0, 0);
+    $e->{register} = [];
+    delete @{$e}{qw(view regline regtext)};
+    $e->remember_tab;
 }
 sub clamp {
     my ($e) = @_;
@@ -495,19 +589,35 @@ sub ex {
     if ($command =~ s/^s(?=[^a-zA-Z])//) { $e->substitute($lo,$hi,$command); return }
     if ($command =~ s/^!\s*//) { $ranged ? $e->filter($lo,$hi,$command) : $e->shell($command); return }
     die "Range only supported for substitutions, filters and line jumps\n" if $ranged;
-    if ($command =~ /^(q|quit)(!)?$/) { die "Unsaved changes; use :q!\n" if $e->{b}->dirty && !$2; $e->{quit} = 1 }
+    if ($command =~ /^(?:q|quit|tabc(?:lose)?)(!)?$/) {
+        $e->close_tab($1, $command =~ /^tab/);
+    }
+    elsif ($command =~ /^(?:qa|qall)(!)?$/) {
+        my $force = $1;
+        $e->remember_tab;
+        die "Unsaved changes in open tabs; use :qa!\n"
+            if !$force && grep { $_->{b}->dirty } @{$e->{tabs}};
+        $e->{quit} = 1;
+    }
+    elsif ($command =~ /^tab(?:new|e(?:dit)?)(?:\s+(.+))?$/) { $e->new_tab($1) }
+    elsif ($command =~ /^tabn(?:ext)?(?:\s+(\d+))?$/) { $e->move_tab(1, $1) }
+    elsif ($command =~ /^tab(?:p(?:revious)?|N(?:ext)?)(?:\s+(\d+))?$/) { $e->move_tab(-($1 || 1)) }
     elsif ($command =~ /^(wq|x|w|write)(!)?(?:\s+(.+))?$/) {
         my ($cmd,$force,$path) = ($1,$2,$3);
-        $e->{b}->save($path,$force); $e->{message} = 'Written ' . $e->{b}{path}; $e->{quit} = 1 if $cmd eq 'wq' || $cmd eq 'x';
+        $e->remember_tab;
+        my $other = $e->open_store($path);
+        die "File is open in another tab\n" if $other && $other != $e->{b};
+        $e->{b}->save($path,$force);
+        $e->{message} = 'Written ' . $e->{b}{path};
+        $e->close_tab(0,0) if $cmd eq 'wq' || $cmd eq 'x';
     }
     elsif ($command =~ /^(e|edit)(!)?(?:\s+(.+))?$/) {
-        my ($force,$path) = ($2,$3); die "Unsaved changes; use :e!\n" if $e->{b}->dirty && !$force;
+        my ($force,$path) = ($2,$3);
         $path = $e->{b}{path} unless defined $path;
-        $e->{b} = PVim::Store->load($path); ($e->{row},$e->{col}) = (0,0); $e->{register} = []; delete $e->{regtext};
+        $e->edit_file($path,$force,'e');
     }
     elsif ($command =~ /^enew(!)?$/) {
-        die "Unsaved changes; use :enew!\n" if $e->{b}->dirty && !$1;
-        $e->{b} = PVim::Store->load(undef); ($e->{row},$e->{col}) = (0,0); $e->{register} = []; delete $e->{regtext};
+        $e->edit_file(undef,$1,'enew');
     }
     elsif ($command =~ /^set\s+(nu|number|nonu|nonumber)$/) {
         my $opt = $1; $e->{number} = $opt =~ /^no/ ? 0 : 1;
@@ -567,7 +677,14 @@ sub key {
     }
     my $explicit = length($e->{count}); my $n = $explicit ? 0 + $e->{count} : 1; $e->{count} = '';
     if ($e->{pending}) {
-        my $op = $e->{pending}; $n *= $e->{opcount}; $e->{pending} = '';
+        my $op = $e->{pending};
+        if ($op eq 'g' && ($k eq 't' || $k eq 'T')) {
+            $e->{pending} = '';
+            my $count = $e->{opcount};
+            $e->move_tab($k eq 't' ? 1 : -$count, $k eq 't' && $e->{op_explicit} ? $count : undef);
+            return;
+        }
+        $n *= $e->{opcount}; $e->{pending} = '';
         if ($op eq '!' && $k eq '!') {
             my $last = $e->{row}+$n; $last = $b->{count} if $last > $b->{count};
             $e->{mode} = 'prompt';
@@ -619,7 +736,7 @@ sub key {
         }
         die "Unknown key sequence\n";
     }
-    if ($k eq '\\' || $k =~ /^[dycrgZ!]$/) { $e->{pending} = $k; $e->{opcount} = $n; return }
+    if ($k eq '\\' || $k =~ /^[dycrgZ!]$/) { $e->{pending} = $k; $e->{opcount} = $n; $e->{op_explicit} = $explicit; return }
     if ($k eq 'h' || $k eq 'LEFT') { $e->{col} -= $n }
     elsif ($k eq 'l' || $k eq 'RIGHT') { $e->{col} += $n }
     elsif ($k eq 'j' || $k eq 'DOWN') { $e->{row} += $n }
@@ -898,7 +1015,8 @@ sub display {
 sub draw {
     my ($t,$e) = @_;
     $t->size; my ($rows,$cols) = @{$t}{qw(rows cols)}; return if $rows < 4 || $cols < 12;
-    my $height = $rows-2; $e->{page} = $height;
+    my $tab_row = @{$e->{tabs} || []} > 1 ? 1 : 0;
+    my $height = $rows-2-$tab_row; $e->{page} = $height;
     my $b = $e->{b};
     my $view = $e->{view} ||= { top => 0, left => 0 };
     $view->{top} = $e->{row} if $e->{row} < $view->{top};
@@ -909,6 +1027,28 @@ sub draw {
     my $cx = length(display(substr($b->line($e->{row}),0,$e->{col}),$e->{tabstop},undef));
     $view->{left} = $cx if $cx < $view->{left}; $view->{left} = $cx-$width+1 if $cx >= $view->{left}+$width;
     my @screen;
+    if ($tab_row) {
+        $e->remember_tab;
+        my @labels = map {
+            my $store = $_->{b};
+            my $name = defined($store->{path}) ? File::Basename::basename($store->{path}) : '[No Name]';
+            ' ' . safe($name) . ($store->dirty ? ' +' : '') . ' ';
+        } @{$e->{tabs}};
+        my $active = $e->{tab};
+        my $offset = 0;
+        my $through_active = length(join('', @labels[0..$active]));
+        while ($offset < $active && $through_active >= $cols) {
+            $through_active -= length($labels[$offset++]);
+        }
+        my ($line, $used) = ('', 0);
+        for my $i ($offset..$#labels) {
+            last if $used >= $cols-1;
+            my $label = substr($labels[$i],0,$cols-1-$used);
+            $line .= $i == $active ? "\e[7m$label\e[0m" : $label;
+            $used += length($label);
+        }
+        push @screen, $line;
+    }
     for my $screen_row (0..$height-1) {
         my $r = $view->{top}+$screen_row;
         if ($r >= $b->{count}) { push @screen,'~'; next }
@@ -926,7 +1066,7 @@ sub draw {
         $output .= sprintf("\e[%d;1H\e[0m%s\e[K",$i+1,$screen[$i]);
     }
     $t->{previous} = \@screen;
-    my ($cy,$x) = $e->{mode} eq 'prompt' ? ($rows,length(safe($e->{prompt}))+1) : ($e->{row}-$view->{top}+1,$gutter+$cx-$view->{left}+1);
+    my ($cy,$x) = $e->{mode} eq 'prompt' ? ($rows,length(safe($e->{prompt}))+1) : ($e->{row}-$view->{top}+1+$tab_row,$gutter+$cx-$view->{left}+1);
     $x = $cols-1 if $x >= $cols;
     print $output.sprintf("\e[%d;%dH\e[?25h",$cy,$x);
 }
@@ -969,17 +1109,18 @@ sub splash {
 package main;
 use Getopt::Long qw(GetOptionsFromArray);
 use Pod::Usage;
-our $VERSION = '0.1.15';
+our $VERSION = '0.1.16';
 sub run {
     my (@args) = @_;
-    my ($help,$manual,$version,$batch,$no_splash); my @commands;
+    my ($help,$manual,$version,$batch,$no_splash,$tabs); my @commands;
     Getopt::Long::Configure('no_auto_abbrev','no_ignore_case');
     GetOptionsFromArray(\@args,'help|h'=>\$help,'manual'=>\$manual,'version|v'=>\$version,'batch'=>\$batch,
-        'no-splash'=>\$no_splash,'command|c=s@'=>\@commands) or return 2;
+        'no-splash'=>\$no_splash,'p'=>\$tabs,'command|c=s@'=>\@commands) or return 2;
     if ($help) { Pod::Usage::pod2usage(-exitval=>'NOEXIT',-verbose=>0); return 0 }
     if ($manual) { Pod::Usage::pod2usage(-exitval=>'NOEXIT',-verbose=>2,-noperldoc=>1); return 0 }
     if ($version) { print "pvim $VERSION (Perl $])\n"; return 0 }
-    die "One file at a time; tabs are planned\n" if @args > 1;
+    die "Use -p to open multiple files in tabs\n" if @args > 1 && !$tabs;
+    die "Place '-' first to import standard input\n" if grep { $_ eq '-' } @args[1..$#args];
     my $from_stdin = (@args && $args[0] eq '-') || (!$batch && !@args && !-t STDIN);
     my $windows = $^O eq 'MSWin32';
     my $keyboard;
@@ -995,6 +1136,10 @@ sub run {
     }
     my $e = PVim::Editor->new($from_stdin
         ? PVim::Store->load(undef, \*STDIN) : PVim::Store->load($args[0]));
+    if (@args > 1) {
+        $e->new_tab($_) for @args[1..$#args];
+        $e->move_tab(0,1);
+    }
     # Rebind descriptor 0 as well as Perl's handle so external shell commands
     # inherit the keyboard terminal rather than the exhausted producer pipe.
     if ($keyboard) { open STDIN, '<&', $keyboard or die "Attach keyboard terminal: $!\n" }
@@ -1062,6 +1207,7 @@ pvim - Vim-style editing for restricted environments
   pvim -v
   pvim --version
   pvim --batch -c '%s/old/new/g' -c w file
+  pvim -p first.pl "second file.pl"
 
 =head1 DESCRIPTION
 
@@ -1081,7 +1227,7 @@ Large files use temporary disk storage so opening a big file doesn't require
 putting the whole thing in RAM. Vim is the reference for command behavior;
 search and substitution use Perl regular expressions.
 
-This is still an early release. Visual selection, tabs, splits, dot-repeat,
+This is still an early release. Visual selection, splits, dot-repeat,
 Vimscript and plugin support aren't here yet. Text editing is byte oriented,
 and there is no crash recovery. The goal is a useful Vim replacement for these
 systems; the supported commands and present limits are spelled out below.
@@ -1227,7 +1373,24 @@ supports C<&> for the whole match, C<\1> through C<\9> for captures, C<\t>, and
 escaped delimiters/backslashes/ampersands. Replacement is never evaluated as Perl.
 Only C<g> and C<i> flags are accepted. Multiline substitutions, confirmation,
 Vim expression replacement, named registers, macros, dot-repeat,
-splits, tabs, and visual selection are not implemented.
+splits, and visual selection are not implemented.
+
+=head2 Tabs
+
+Start with C<pvim -p first.pl second.pl> or use C<:tabedit filename> to
+open a file in a new tab. Use C<:tabnew> to start an unnamed document.
+Ex filenames are literal, so use C<:tabedit second file.pl> for a name
+with spaces. The tab bar highlights the current tab and marks edits with C<+>.
+
+Use C<gt> and C<gT> to move forward and backward, or C<3gt> to jump to tab
+three. C<:tabnext> and C<:tabprevious> also work. Every tab remembers its
+cursor and scroll position. Tabs on the same file share edits and undo history.
+
+C<:wq> writes the current file and closes its tab. C<:q> closes the current
+tab and exits when the last tab closes. C<:tabclose> leaves at least one tab
+open. Closing the last view of a modified file requires saving it or explicitly
+discarding changes with C<:q!> or C<:tabclose!>. C<:qa> checks every open
+document before exiting. C<:qa!> discards all unsaved edits and exits.
 
 Perltidy uses the installed C<Perl::Tidy> module with C<-npro -l=500>, ignores
 project/user tidy profiles, and never invokes a shell. Formatting is undoable

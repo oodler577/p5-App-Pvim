@@ -4,7 +4,7 @@
   to diverge from Vim, explain the difference and ask for confirmation before
   implementing the divergence. Do not silently invent an alternative default.
 - Preserve the single-file runtime and Perl 5.10+ compatibility. Keep `master` as
-  the main branch. Tabs and visual selection remain deferred until requested.
+  the main branch. Visual selection remains deferred until requested.
 - When behavior changes, update embedded POD, relevant `docs/wiki/*.md` sources,
   tests and release notes together. Never leave new CLI options or commands
   documented only in chat. Run `perl tools/wiki.pl --check`.

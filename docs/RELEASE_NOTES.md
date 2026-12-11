@@ -1,3 +1,6 @@
+pvim 0.1.16 adds document tabs. Open multiple files with `pvim -p first.pl second.pl`
+and switch with `gt` and `gT`. Unsaved work stays with its document.
+
 pvim 0.1.15 fixes the Windows installation test for redirected output.
 The portable `pvim.cmd` launcher also works from Windows Command Prompt.
 Download it, start a stock Strawberry Perl Portable shell, and run

@@ -30,7 +30,7 @@ die "Wrong license\n" unless join(',',@{$meta->{license}}) eq 'perl_5';
 die "App::Pvim excluded from index\n" if grep { $_ eq 'App::Pvim' } @{$meta->{no_index}{package} || []};
 my $requires=$meta->{prereqs}{runtime}{requires};
 die "Wrong Perl requirement\n" unless $requires->{perl} == 5.010;
-my @expected=qw(perl Digest::SHA Errno File::Basename File::Spec File::Temp Getopt::Long IO::Select Pod::Usage POSIX);
+my @expected=qw(perl Cwd Digest::SHA Errno File::Basename File::Spec File::Temp Getopt::Long IO::Select Pod::Usage POSIX);
 die "Unexpected runtime prerequisites\n" unless join(',',sort keys %$requires) eq join(',',sort @expected);
 for (keys %{$meta->{prereqs}{configure}{requires} || {}}) {
     die "Unexpected configure prerequisite: $_\n" unless $_ eq 'ExtUtils::MakeMaker';

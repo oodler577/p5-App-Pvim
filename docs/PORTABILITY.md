@@ -37,7 +37,7 @@ The intended replacement is being built in stages; the command manual records
 what the current release can do.
 
 The implementation remains an early Vim-like subset. There is no Vimscript/plugin
-compatibility, visual selection, tabs, splits, complete Unicode editing, crash
+compatibility, visual selection, splits, complete Unicode editing, crash
 recovery or full Vim command/regex grammar. Read the embedded manual and
 [Vim differences](https://github.com/oodler577/pvim/wiki/Vim-Differences).
 

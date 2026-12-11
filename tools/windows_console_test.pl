@@ -111,5 +111,18 @@ open $result, '<:raw', 'imported.txt' or die $!;
 close $result or die $!;
 sprintf("%x\/%x", mode($input), mode($output)) eq sprintf("%x\/%x", $initial_in, $initial_out)
     or die sprintf("Console modes changed after piped pvim quit (input %x to %x, output %x to %x)\n", $initial_in, mode($input), $initial_out, mode($output));
+copy("notes file.txt", "second file.txt") or die $!;
+queue(map(key(ord $_), split //,
+    "iA\x1b:tabedit second file.txt\riB\x1bgT:wq\r:wq\r"));
+run_pvim('notes file.txt') == 0 or die "Tabbed editing failed in $shell: $?\n";
+for my $check (['notes file.txt', 'A'], ['second file.txt', 'B']) {
+    open my $tab_file, '<:raw', $check->[0] or die $!;
+    local $/;
+    <$tab_file> eq "$check->[1]XXAXone\r\ntwo\r\n"
+        or die "Unexpected tab contents for $check->[0]\n";
+    close $tab_file or die $!;
+}
+mode($input) == $initial_in && mode($output) == $initial_out
+    or die "Console modes changed after tab editing\n";
 chdir $original or die $!;
 print {$log} "$shell $pvim edit, save, pipe import and mode restoration passed.\n";

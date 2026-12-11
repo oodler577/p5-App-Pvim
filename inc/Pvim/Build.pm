@@ -62,7 +62,7 @@ namespace and version; all editing code and the full manual live in the command.
 Use C<man pvim> or C<pvim --manual> for controls, stdin import, shell filters,
 large-file handling and file safety. Use C<pvim --help> for a short reminder.
 
-It is still early: visual selection, tabs, splits, dot-repeat, Vimscript and
+It is still early: visual selection, splits, dot-repeat, Vimscript and
 plugins aren't implemented. Editing is byte oriented and there is no crash
 recovery. Interactive editing uses a POSIX tty on Unix and a VT-capable console
 on Windows with the console modules supplied by Strawberry Perl.
