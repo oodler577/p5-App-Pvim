@@ -63,6 +63,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Strawberry Perl download failed' }
           if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '6a081a811781c30aca51dbc036afd93092af91e3297901f02c17043795a10690') { throw 'Strawberry Perl SHA-256 mismatch' }
           Expand-Archive $zip $root
+          "$root\perl\site\bin" >> $env:GITHUB_PATH
           "$root\perl\bin" >> $env:GITHUB_PATH
           "$root\c\bin" >> $env:GITHUB_PATH
       - name: Test the portable launcher in a Windows console
@@ -81,7 +82,9 @@ jobs:
         shell: pwsh
         run: |
           $version = (perl pvim --version).Split(' ')[1]
-          $tarball = (Resolve-Path "dist/App-Pvim-${version}.tar.gz").Path
+          $package = "releases/App-Pvim-${version}.tar.gz"
+          if (!(Test-Path $package)) { $package = "dist/App-Pvim-${version}.tar.gz" }
+          $tarball = (Resolve-Path $package).Path
           $previous = (Resolve-Path 'releases/App-Pvim-0.1.13.tar.gz').Path
           cpanm --notest $previous
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
