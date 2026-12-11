@@ -252,8 +252,9 @@ sub select_tab {
 sub path_key {
     my ($path) = @_;
     return unless defined($path) && length($path);
-    my $parent = abs_path(dirname($path));
-    my $absolute = abs_path($path) || (defined($parent)
+    my $dir = dirname($path);
+    my $parent = -d $dir ? abs_path($dir) : undef;
+    my $absolute = (-e $path ? abs_path($path) : undef) || (defined($parent)
         ? File::Spec->catfile($parent, basename($path)) : File::Spec->rel2abs($path));
     return File::Spec->case_tolerant ? lc($absolute) : $absolute;
 }
