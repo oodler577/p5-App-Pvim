@@ -297,7 +297,7 @@ case 'document tabs preserve position and save independently'=>sub {
     write_file($other, "second\r\n");
     my $s = start({}, '-p', $path, $other);
     $s->send("jliX\egtiY\egT");
-    contains($s, '2,2', 'first tab cursor restored');
+    like($s->{output}, qr{\e\[3;2H\e\[\?25h\z}, "first tab cursor restored");
     $s->send(":qa\r");
     contains($s, 'Unsaved changes in open tabs');
     quit_ok($s, ":wq\r:wq\r");
