@@ -53,20 +53,35 @@ sub queue {
         && unpack('V', $written) == @events or die "WriteConsoleInputW: $^E\n";
 }
 
+my $shell = shift || 'cmd.exe';
+my $installed = shift || '';
+die "Expected cmd.exe, powershell.exe or pwsh.exe\n"
+    unless $shell =~ /\A(?:cmd|powershell|pwsh)\.exe\z/;
+die "Expected --installed\n" if $installed && $installed ne '--installed';
+my $pvim = $installed ? 'pvim' : 'pvim.cmd';
+my $is_cmd = $shell eq 'cmd.exe';
+
+sub run_pvim {
+    my ($argument) = @_;
+    return system(qq{cmd.exe /d /c $pvim "$argument"}) if $is_cmd;
+    return system($shell, '-NoLogo', '-NoProfile', '-Command',
+        "$pvim '$argument'; exit \$LASTEXITCODE");
+}
+
 my $dir = tempdir('pvim console XXXXXXXX', TMPDIR => 1, CLEANUP => 1);
 my $original = File::Spec->rel2abs('.');
-copy("$FindBin::Bin/../dist/pvim.cmd", "$dir/pvim.cmd") or die $!;
+copy("$FindBin::Bin/../dist/pvim.cmd", "$dir/pvim.cmd") or die $! unless $installed;
 chdir $dir or die $!;
 open my $fixture, '>:raw', 'notes file.txt' or die $!;
 print {$fixture} "one\r\ntwo\r\n";
 close $fixture or die $!;
-system('cmd.exe /d /c pvim.cmd --version') == 0 or die "Cannot start pvim.cmd: $?\n";
+run_pvim('--version') == 0 or die "Cannot start $pvim in $shell: $?\n";
 my ($initial_in, $initial_out) = (mode($input), mode($output));
 # i, XXX (one repeated event), left, A, Esc, undo, redo, search, save and quit.
 queue(key(ord 'i'), key(ord('X'), 0, 3), key(0, 0x25), key(ord 'A'),
     key(27, 0x1b), map(key(ord $_), split //, "u\x12/two\r:wq\r"));
-system('cmd.exe /d /c pvim.cmd "notes file.txt"') == 0
-    or die "Interactive pvim.cmd failed: $?\n";
+run_pvim('notes file.txt') == 0
+    or die "Interactive $pvim in $shell failed: $?\n";
 sprintf("%x\/%x", mode($input), mode($output)) eq sprintf("%x\/%x", $initial_in, $initial_out)
     or die sprintf("Console modes changed after pvim quit (input %x to %x, output %x to %x)\n", $initial_in, mode($input), $initial_out, mode($output));
 open my $result, '<:raw', 'notes file.txt' or die $!;
@@ -75,10 +90,17 @@ close $result or die $!;
 
 copy("notes file.txt", "notes.txt") or die $!;
 queue(map(key(ord $_), split //, ":w imported.txt\r:q\r"));
-open my $batch, '>:raw', 'pipe-test.cmd' or die $!;
-print {$batch} "\@type notes.txt | pvim.cmd - 2>pipe-errors.txt\r\n";
-close $batch or die $!;
-my $pipe_status = system('cmd.exe /d /c pipe-test.cmd');
+my $pipe_status;
+if ($is_cmd) {
+    open my $batch, '>:raw', 'pipe-test.cmd' or die $!;
+    print {$batch} "\@type notes.txt | $pvim - 2>pipe-errors.txt\r\n";
+    close $batch or die $!;
+    $pipe_status = system('cmd.exe /d /c pipe-test.cmd');
+} else {
+    $pipe_status = system($shell, '-NoLogo', '-NoProfile', '-Command',
+        "Get-Content -LiteralPath notes.txt | $pvim -; exit \$LASTEXITCODE");
+}
+die "PowerShell pipe test failed ($pipe_status)\n" if $pipe_status && !$is_cmd;
 if ($pipe_status) {
     open my $errors, '<', 'pipe-errors.txt' or die "Pipe test failed ($pipe_status): $!\n";
     local $/;
@@ -90,4 +112,4 @@ close $result or die $!;
 sprintf("%x\/%x", mode($input), mode($output)) eq sprintf("%x\/%x", $initial_in, $initial_out)
     or die sprintf("Console modes changed after piped pvim quit (input %x to %x, output %x to %x)\n", $initial_in, mode($input), $initial_out, mode($output));
 chdir $original or die $!;
-print {$log} "Native cmd.exe edit, save, pipe import and mode restoration passed.\n";
+print {$log} "$shell $pvim edit, save, pipe import and mode restoration passed.\n";

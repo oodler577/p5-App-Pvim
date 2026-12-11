@@ -51,6 +51,7 @@ jobs:
         run: /usr/bin/time -v perl tools/benchmark.pl 128
   windows-console:
     runs-on: windows-2022
+    needs: cpan
     steps:
       - uses: actions/checkout@v4
       - name: Fetch stock Strawberry Perl Portable
@@ -70,6 +71,33 @@ jobs:
           perl tools/release.pl
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           perl tools/windows_console_test.pl
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: pvim-cpan-distribution
+          path: dist
+      - name: Install and exercise the CPAN tarball with Strawberry Perl
+        timeout-minutes: 8
+        shell: pwsh
+        run: |
+          $version = (perl pvim --version).Split(' ')[1]
+          $tarball = (Resolve-Path "dist/App-Pvim-${version}.tar.gz").Path
+          $previous = (Resolve-Path 'releases/App-Pvim-0.1.13.tar.gz').Path
+          cpanm --notest $previous
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((pvim --version) -notmatch '^pvim 0\.1\.13 ') { throw 'Upgrade baseline missing' }
+          cpanm $tarball
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((pvim --version) -notmatch "^pvim $([regex]::Escape($version)) ") { throw 'Installed version mismatch' }
+          foreach ($shell in 'cmd.exe', 'powershell.exe', 'pwsh.exe') {
+            perl tools/windows_console_test.pl $shell --installed
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          cpanm --uninstall --force App::Pvim
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cpanm $tarball
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ((pvim --version) -notmatch "^pvim $([regex]::Escape($version)) ") { throw 'Clean install version mismatch' }
 
       - uses: actions/upload-artifact@v4
         with:

@@ -64,13 +64,14 @@ large-file handling and file safety. Use C<pvim --help> for a short reminder.
 
 It is still early: visual selection, tabs, splits, dot-repeat, Vimscript and
 plugins aren't implemented. Editing is byte oriented and there is no crash
-recovery. Interactive tests cover Linux and macOS; native Windows has batch
-support. The wiki lists current features, limits and tested platforms.
+recovery. Interactive editing uses a POSIX tty on Unix and a VT-capable console
+on Windows with the console modules supplied by Strawberry Perl.
+The wiki lists current features, limits and tested platforms.
 
 Installing this tarball needs the usual Perl build tools, including make, but
 no C compiler for pvim itself. If make is missing, use the standalone file from
 L<https://github.com/oodler577/pvim/releases>. It needs a full Perl standard
-library, a POSIX terminal and writable temporary space, plus permission to run
+library, a compatible terminal and writable temporary space, plus permission to run
 your own scripts. No Dist::Zilla or Moose is needed on the target account.
 
 =head1 BUGS AND SUPPORT

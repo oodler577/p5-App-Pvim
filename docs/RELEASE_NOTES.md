@@ -1,4 +1,5 @@
-pvim 0.1.14 adds a portable `pvim.cmd` launcher for Windows Command Prompt.
+pvim 0.1.15 fixes the Windows installation test for redirected output.
+The portable `pvim.cmd` launcher also works from Windows Command Prompt.
 Download it, start a stock Strawberry Perl Portable shell, and run
 `pvim notes.txt`. The launcher includes the same editor as the Unix standalone
 download. It uses the Windows console modules already shipped in Strawberry Perl.
