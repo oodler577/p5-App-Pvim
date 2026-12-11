@@ -1,3 +1,8 @@
+pvim 0.1.18 reads supported preferences from `.vimrc` and `.pvimrc`.
+The editor starts dark. Set `background=light` with `:set` or in your
+configuration for light colors. Optional highlighting includes Windows
+batch and PowerShell files.
+
 pvim 0.1.17 adds optional lexical highlighting, including embedded CSS, JavaScript and JSON in HTML. Type `:syntax on` to enable it.
 
 pvim 0.1.16 adds document tabs. Open multiple files with `pvim -p first.pl second.pl`

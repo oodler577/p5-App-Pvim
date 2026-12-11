@@ -35,4 +35,22 @@ is($paint,'1B>a','safe byte display and horizontal clipping');
 for my $c (['bash','echo x#y # ok',9,'comment'],['yaml','field: &ref',7,'name'],['javascript','const a',0,'keyword']) {
     is(style(PVim::Syntax::scan($c->[0],$c->[1],{}),$c->[2]),$c->[3],$c->[0]);
 }
+for my $case (['launch.BAT','dosbatch'],['launch.cmd','dosbatch'],
+              ['build.ps1','ps1'],['module.psm1','ps1'],['manifest.psd1','ps1']) {
+    is(PVim::Syntax::detect({path => $case->[0]}), $case->[1], "detect $case->[0]");
+}
+for my $case (
+    ['dosbatch', '@REM comment', 'REM', 'comment'],
+    ['dosbatch', 'set var=%~dp0', '%~dp0', 'name'],
+    ['dosbatch', 'echo "hello & goodbye"', 'goodbye', 'string'],
+    ['ps1', 'Write-Output $env:USERNAME # log', 'Write-Output', 'keyword'],
+    ['ps1', 'Write-Output $env:USERNAME # log', 'USERNAME', 'name'],
+    ['ps1', 'Write-Output "# literal" # comment', '# literal', 'string'],
+) {
+    my ($lang, $line, $token, $kind) = @$case;
+    is(style(PVim::Syntax::scan($lang, $line, {}), index($line, $token)), $kind, "$lang $token");
+}
+my $ps = {};
+PVim::Syntax::scan('ps1', '<# begin', $ps);
+is(style(PVim::Syntax::scan('ps1', 'end #> Write-Output', $ps), 8), 'keyword', 'PowerShell block comment ends');
 done_testing;

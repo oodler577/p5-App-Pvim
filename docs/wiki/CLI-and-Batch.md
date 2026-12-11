@@ -16,6 +16,8 @@ pvim --batch -c '%s/old/new/g' -c w file.pl
 | `--manual` | Complete embedded POD, without needing perldoc |
 | `-v`, `--version` | Editor and Perl versions; `-v` is an explicitly confirmed exception to Vim |
 | `--no-splash` | Suppress the centered unnamed-buffer startup splash |
+| `-u file` | Read preferences from that file only |
+| `-u NONE` | Skip startup configuration files |
 | `-p` | Open each named document in its own tab |
 | `--batch` | Run ex commands without opening a terminal |
 | `--command`, `-c` | Execute an ex command; repeat as needed |
@@ -23,6 +25,22 @@ pvim --batch -c '%s/old/new/g' -c w file.pl
 
 Use `-p` to open multiple files. CLI commands run before interactive mode unless
 `--batch` is set or a command quits. Commands after a quitting command are not run.
+
+## Startup preferences
+
+pvim applies supported settings from `~/.vimrc`, then `~/.pvimrc`, then
+command-line `-c` commands. Windows uses the user profile directory and
+also checks `_vimrc` when `.vimrc` is absent.
+
+```vim
+set number
+syntax on
+set background=dark
+```
+
+Use `set nonumber`, `syntax off`, or `set background=light` to override
+an earlier setting. pvim skips unsupported options, mappings, plugins,
+shell commands, conditionals, and functions.
 
 Batch example with a filename containing spaces:
 

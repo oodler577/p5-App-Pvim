@@ -20,7 +20,7 @@ Supported controls are fully listed in [Command Reference](Command-Reference).
 | Indentation | No automatic indent, shift operators or text objects |
 | Perl colors | Built-in lexical rules; plain text by default |
 | Formatting | Optional whole-buffer Perl::Tidy using `-npro -l=500` |
-| Configuration | CLI/ex toggles; no vimrc or persistent configuration file |
+| Configuration | Reads supported preferences from `.vimrc` and `.pvimrc`; skips Vimscript |
 | Shell integration | `:!` execution, ranged filters, `!!`, and `:r !` output insertion; no filename/history expansion yet |
 | Recovery | No swap recovery, crash journal or autosave |
 | Windows | Native console editing with Strawberry Perl and a VT-capable console |

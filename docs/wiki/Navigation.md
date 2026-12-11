@@ -23,17 +23,17 @@ paragraph, sentence, marks, bracket matching and text-object motions are pending
 
 Long lines pan horizontally instead of wrapping. Numbers are **off by default**.
 `:set number` (or `:set nu`) enables a right-aligned **three-column number field**,
-in yellow, followed by one separator space. For example, line 1 has two leading
-spaces, the yellow digit `1`, then a space before text. Four-digit and longer
+followed by one separator space. For example, line 1 has two leading
+spaces, the digit `1`, then a space before text. Four-digit and longer
 numbers widen the field instead of being clipped. `:set nonumber` (or `:set nonu`)
-hides it again. The yellow gutter is terminal UI styling.
+hides it again. The gutter color follows the editor background.
 
 Terminal dimensions are read on the next keypress after a resize. Linux and
 macOS/BSD-style terminal-size ioctls are implemented; other POSIX systems fall
 back to `LINES`/`COLUMNS`, then 24x80. Linux and macOS have PTY tests; real BSD
 interactive coverage is still pending.
 
-Use `:syntax on` for optional source colors. Yellow line numbers and the
+Use `:syntax on` for optional source colors. Line numbers and the
 status line remain available as terminal UI styling. See [Perl Features](Perl-Features).
 
 The opening splash is centered horizontally and vertically for the current

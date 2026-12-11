@@ -3,6 +3,7 @@ use 5.010;
 use strict;
 use warnings;
 use FindBin;
+use File::Basename ();
 use File::Spec;
 use File::Temp qw(tempdir);
 use Test::More;
@@ -130,6 +131,7 @@ sub write_file { open my $f,'>',$_[0] or die $!; binmode $f; print {$f} $_[1]; c
 sub quote { my $v=$_[0]; $v =~ s/'/'"'"'/g; return "'$v'" }
 sub start {
     my ($opt,@args)=@_;
+    local $ENV{HOME} = $opt->{home} || File::Basename::dirname($path);
     $session=PVimTest::Session->new({%$opt,args=>\@args,perl=>$perl,script=>$script});
     ok(!defined($session->poll),'editor running') or die $session->{output};
     return $session;
@@ -178,13 +180,29 @@ case 'mixed syntax in real terminal'=>sub {
     my $s=start({cols=>110},$html);
     contains($s,$line,'starts plain');
     $s->send(":syntax on\r");
-    contains($s,"\e[36m.x\e[0m",'CSS selector');
-    contains($s,"\e[35mtrue\e[0m",'embedded JSON literal');
+    contains($s,"\e[36m.x\e[0;97;40m",'CSS selector');
+    contains($s,"\e[35mtrue\e[0;97;40m",'embedded JSON literal');
     $s->{output}='';
     $s->send(":syntax off\r");
     contains($s,$line,'returns to plain display');
     quit_ok($s);
     is(bytes($html),"$line\n",'display changes preserve file bytes');
+};
+case 'startup configuration and terminal background'=>sub {
+    my $home = File::Basename::dirname($path);
+    write_file("$home/.vimrc", "set number bg=light\nsyntax on\n");
+    write_file("$home/.pvimrc", "set bg=dark\n");
+    write_file($path, "my \$value = 1;\n");
+    my $s = start({home => $home}, '-c', 'set bg=light', $path);
+    contains($s, "\e[0;30;107m\e[34m  1", 'CLI light background and imported line numbers');
+    contains($s, "\e[35mmy", 'imported syntax highlighting');
+    $s->{output} = '';
+    $s->send(":set background=dark\r");
+    contains($s, "\e[0;97;40m\e[33m  1", 'theme change redraws the gutter');
+    quit_ok($s);
+    $s = start({home => $home}, '-u', 'NONE', $path);
+    contains($s, "\e[0;97;40mmy \$value", 'clean startup uses dark background and plain text');
+    quit_ok($s);
 };
 case 'automatic and explicit stdin import'=>sub {
     for my $args ([],['-']) {
@@ -245,14 +263,14 @@ case 'splash suspension'=>sub {
 };
 case 'line numbers off by default and yellow'=>sub {
     write_file($path,"alpha\nbeta\n"); my $s=start({},$path);
-    contains($s,"\e[1;1H\e[0malpha"); unlike($s->{output},qr/\e\[33m/,'numbers off');
-    $s->send(":set number\r"); contains($s,"\e[33m  1\e[0m alpha"); contains($s,"\e[33m  2\e[0m beta"); contains($s,"\e[1;5H");
+    contains($s,"\e[1;1H\e[0;97;40malpha"); unlike($s->{output},qr/\e\[33m/,'numbers off');
+    $s->send(":set number\r"); contains($s,"\e[33m  1\e[0;97;40m alpha"); contains($s,"\e[33m  2\e[0;97;40m beta"); contains($s,"\e[1;5H");
     my $before=length $s->{output}; $s->send(":set nonumber\r");
-    like(substr($s->{output},$before),qr/\e\[1;1H\e\[0malpha/,'gutter removed'); quit_ok($s);
+    like(substr($s->{output},$before),qr/\e\[1;1H\e\[0;97;40malpha/,'gutter removed'); quit_ok($s);
 };
 case 'number gutter widens'=>sub {
     write_file($path,"x\n" x 1000); my $s=start({},$path); $s->send(":set nu\r");
-    contains($s,"\e[33m   1\e[0m x"); $s->send('G'); contains($s,"\e[33m1000\e[0m x"); quit_ok($s);
+    contains($s,"\e[33m   1\e[0;97;40m x"); $s->send('G'); contains($s,"\e[33m1000\e[0;97;40m x"); quit_ok($s);
 };
 case 'tty EOF exit newline'=>sub {
     my $s=start({},'--no-splash'); my $t=POSIX::Termios->new; $t->getattr(fileno($s->{slave})) or die $!;
@@ -274,7 +292,7 @@ case 'shell display and read follow Vim'=>sub {
 };
 case 'Perl text stays plain'=>sub {
     write_file($path,'my $x = "hello"; # comment'."\n"); my $s=start({},$path);
-    contains($s,"\e[1;1H\e[0m".'my $x = "hello"; # comment'."\e[K"); quit_ok($s);
+    contains($s,"\e[1;1H\e[0;97;40m".'my $x = "hello"; # comment'."\e[K"); quit_ok($s);
 };
 case 'centered splash and live resize'=>sub {
     my $s=start({rows=>24,cols=>80}); centered($s,24,80);

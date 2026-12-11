@@ -20,7 +20,9 @@ Perl IDE. The runtime still requires only the full standard Perl library.
 
 Use `:syntax on` to detect the language or `:setlocal syntax=perl` to choose
 one for the current buffer. Use `:syntax off` to return to plain text.
-Supported names are perl, sh, bash, html, javascript, css, json and yaml.
+Supported names are perl, sh, bash, html, javascript, css, json, yaml,
+dosbatch and ps1. Use dosbatch for Windows `.bat` and `.cmd` files and ps1
+for PowerShell `.ps1`, `.psm1` and `.psd1` files.
 
 In HTML, style elements select CSS. Script elements select JavaScript by
 default, or JSON for application/json and application/ld+json. Closing tags
