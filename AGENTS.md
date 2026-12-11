@@ -27,9 +27,7 @@
   changes. Author dependencies are not runtime dependencies. Never run dzil release
   or upload to PAUSE without explicit authorization to publish to CPAN.
 
-- Syntax highlighting is deferred by user request. Keep file text plain and do not
-  reintroduce a lexer or make highlighting a release requirement unless requested.
-  The yellow number gutter and status styling are intentional terminal UI features.
+- Keep syntax highlighting optional and off by default. Preserve the shared safe renderer.
 
 - Confirmed Vim exception: `pvim -v` prints the version, alongside `--version`.
 - Show pvim as an executable utility in all user-facing examples (`pvim`,

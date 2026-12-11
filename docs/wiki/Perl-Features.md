@@ -4,7 +4,7 @@
 
 | Feature | Current implementation | Limits |
 | --- | --- | --- |
-| Syntax highlighting | Deferred; language lexer removed | File text is plain; optional yellow number gutter remains |
+| Syntax highlighting | Enable with `:syntax on` | Built-in lexical subset |
 | Perltidy | `\t` (backslash then t), `:pt`, `:perltidy` | Optional Perl::Tidy for the same interpreter; whole-buffer, 8 MiB / 200,000-line cap |
 | Search/substitution | Host Perl regex engine; captures, `&`, `g` and `i` | Not Vim regex syntax; line-oriented replacement; no evaluated replacement |
 | External Perl tools | `:! command` displays results; `:.!`, ranged `!`, `%!` filter text | Tools must already be installed; explicit shell commands can have external effects |
@@ -16,15 +16,19 @@ buffer-aware compiler checker, debugger, test-results panel or project navigatio
 yet. Optional external tools can be invoked, but that is distinct from an integrated
 Perl IDE. The runtime still requires only the full standard Perl library.
 
-## Syntax highlighting is deferred
+## Syntax highlighting
 
-Syntax highlighting has been removed for now so it does not delay editing or
-releases. File text is rendered plainly, with no language lexer on the display
-path. `:set syntax`, `:set nosyntax` and `--no-syntax` are no longer options.
+Use `:syntax on` to detect the language or `:setlocal syntax=perl` to choose
+one for the current buffer. Use `:syntax off` to return to plain text.
+Supported names are perl, sh, bash, html, javascript, css, json and yaml.
 
-The explicitly requested yellow number gutter (`:set number`) and reverse-video
-status line remain as terminal UI styling. Line numbers are off by default.
-Highlighting may be revisited later; it is not a current feature or release blocker.
+In HTML, style elements select CSS. Script elements select JavaScript by
+default, or JSON for application/json and application/ld+json. Closing tags
+return to HTML, including on the same line. Attribute values use string colors.
+These are lexical hints. Perl's ambiguous expressions, multiline quote-like
+operators, complex shell expansions and multiline attribute values have limited coverage.
+Lines over 8 KiB display plainly and reset the lexical context for following lines.
+Distant jumps initially show plain text while the editor scans toward the viewport.
 
 ## Perltidy
 

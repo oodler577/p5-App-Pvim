@@ -1,3 +1,5 @@
+pvim 0.1.17 adds optional lexical highlighting, including embedded CSS, JavaScript and JSON in HTML. Type `:syntax on` to enable it.
+
 pvim 0.1.16 adds document tabs. Open multiple files with `pvim -p first.pl second.pl`
 and switch with `gt` and `gT`. Unsaved work stays with its document.
 

@@ -18,7 +18,7 @@ Supported controls are fully listed in [Command Reference](Command-Reference).
 | Registers | One internal register, cleared on buffer switches |
 | Repeat/macros | No dot-repeat, macro recording, named registers or mappings |
 | Indentation | No automatic indent, shift operators or text objects |
-| Perl colors | Syntax highlighting deferred; file text is plain |
+| Perl colors | Built-in lexical rules; plain text by default |
 | Formatting | Optional whole-buffer Perl::Tidy using `-npro -l=500` |
 | Configuration | CLI/ex toggles; no vimrc or persistent configuration file |
 | Shell integration | `:!` execution, ranged filters, `!!`, and `:r !` output insertion; no filename/history expansion yet |

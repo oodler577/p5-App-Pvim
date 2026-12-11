@@ -124,5 +124,13 @@ for my $check (['notes file.txt', 'A'], ['second file.txt', 'B']) {
 }
 mode($input) == $initial_in && mode($output) == $initial_out
     or die "Console modes changed after tab editing\n";
+my $mixed = '<style>.x{color:red}</style><script type="application/json">{"key":true}</script>';
+open my $html, '>:raw', 'mixed.html' or die $!;
+print {$html} $mixed,"\r\n"; close $html or die $!;
+queue(map(key(ord $_), split //, ":syntax on\rA!\x1b:wq\r"));
+run_pvim('mixed.html') == 0 or die "Mixed HTML edit failed in $shell: $?\n";
+open $html, '<:raw', 'mixed.html' or die $!;
+{ local $/; <$html> eq "$mixed!\r\n" or die "Unexpected bytes after highlighted edit\n" }
+close $html;
 chdir $original or die $!;
 print {$log} "$shell $pvim edit, save, pipe import and mode restoration passed.\n";

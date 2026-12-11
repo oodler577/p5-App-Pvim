@@ -171,6 +171,21 @@ sub centered {
     }
     like($positions[0][2],qr/pvim/,'title visible');
 }
+case 'mixed syntax in real terminal'=>sub {
+    my $html="$path.html";
+    my $line='<style>.x{color:red}</style><script type="application/json">{"a":true}</script>';
+    write_file($html,"$line\n");
+    my $s=start({cols=>110},$html);
+    contains($s,$line,'starts plain');
+    $s->send(":syntax on\r");
+    contains($s,"\e[36m.x\e[0m",'CSS selector');
+    contains($s,"\e[35mtrue\e[0m",'embedded JSON literal');
+    $s->{output}='';
+    $s->send(":syntax off\r");
+    contains($s,$line,'returns to plain display');
+    quit_ok($s);
+    is(bytes($html),"$line\n",'display changes preserve file bytes');
+};
 case 'automatic and explicit stdin import'=>sub {
     for my $args ([],['-']) {
         my $s=start({piped=>"hi\r\n:q!\nlast"},@$args);

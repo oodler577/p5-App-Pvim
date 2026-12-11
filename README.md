@@ -67,7 +67,7 @@ stdin import requires explicit `-`. See `pvim --manual` for limits and examples.
 - Move with `hjkl`, arrows, `w b e`, `0 ^ $`, `gg G`, counts, and paging.
 - Use `dd yy p P`, `x r R`, `o O`, same-line operators, `J`, `u` and Ctrl-R.
 - Search with `/`, `?`, `n`, `N`. `:%s/old/new/g` substitutes across the file.
-- File text is plain; syntax highlighting is deferred. Line numbers start off;
+- Use `:syntax on` to highlight Perl, shell, HTML, CSS, JavaScript, JSON and YAML. Line numbers start off;
   `:set number` enables a yellow, three-column number field.
 - `\t` (backslash then t), `:pt` / `:perltidy` formats with `-l 500` if the optional Perl::Tidy module is
   installed. It ignores tidy profiles, is undoable, and never saves automatically.

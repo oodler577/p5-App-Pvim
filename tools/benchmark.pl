@@ -27,6 +27,8 @@ for (1..1000) {
     die "Undo mismatch\n" unless $store->line($r) eq substr($line,0,-1);
     push @latencies, (time-$t)*1000;
 }
+$e->ex('syntax on') if $ENV{PVIM_BENCH_SYNTAX};
+$e->ex('1');
 my @frames;
 {
     local *STDOUT;
